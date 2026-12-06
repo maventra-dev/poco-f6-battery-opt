@@ -1,0 +1,386 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0d1217">
+  <title>POCO F6 Battery & PowerHAL Optimizer</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #0d1217;
+      --panel: #151d25;
+      --line: rgba(214, 230, 245, .1);
+      --text: #eef4fa;
+      --muted: #93a5b8;
+      --accent: #56d4b5;
+      --danger: #ff8b7b;
+      --radius: 18px;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 22px 16px calc(28px + env(safe-area-inset-bottom));
+      background: radial-gradient(ellipse at 14% 0%, rgba(86, 212, 181, .11), transparent 34rem), var(--bg);
+      color: var(--text);
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    .wrap { max-width: 600px; margin: 0 auto; }
+    .top { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 16px; }
+    .brand { font-size: 12px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--accent); }
+    .lang-btn {
+      background: rgba(255,255,255,.05);
+      color: var(--text);
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      padding: 5px 11px;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .hero, .card {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      padding: 20px;
+      margin-bottom: 14px;
+    }
+    h1 { margin: 0 0 8px; font-size: 25px; letter-spacing: -.03em; }
+    p { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.55; }
+    .badges { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 15px; }
+    .pill {
+      padding: 6px 11px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+      border: 1px solid var(--line);
+      background: rgba(255,255,255,.04);
+    }
+    .pill.ok { color: var(--accent); border-color: rgba(86,212,181,.35); background: rgba(86,212,181,.1); }
+    .pill.err { color: var(--danger); border-color: rgba(255,139,123,.35); background: rgba(255,139,123,.1); }
+    .stats { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-top: 14px; }
+    .stat { background: rgba(255,255,255,.025); border: 1px solid var(--line); border-radius: 12px; padding: 12px; }
+    .stat small { display: block; color: var(--muted); font-size: 11px; }
+    .stat strong { display: block; font-size: 17px; margin-top: 4px; font-variant-numeric: tabular-nums; }
+    .row { display: flex; justify-content: space-between; align-items: center; gap: 14px; padding: 12px 0; }
+    .row + .row { border-top: 1px solid var(--line); }
+    .row label { font-size: 14px; font-weight: 600; }
+    .row small { display: block; color: var(--muted); font-size: 11.5px; font-weight: 400; margin-top: 3px; line-height: 1.45; }
+    input[type=number] {
+      width: 96px; padding: 9px 11px; border-radius: 10px; border: 1px solid var(--line);
+      background: #0b1015; color: var(--text); font: inherit; text-align: right; flex-shrink: 0;
+    }
+    input[type=checkbox] { width: 22px; height: 22px; accent-color: var(--accent); cursor: pointer; flex-shrink: 0; }
+    .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; }
+    button.primary, button.secondary {
+      flex: 1; min-width: 130px; min-height: 44px; border-radius: 12px; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer;
+    }
+    button.primary { background: var(--accent); color: #081814; border: 0; }
+    button.secondary { background: rgba(255,255,255,.05); color: var(--text); border: 1px solid var(--line); }
+    button:disabled { opacity: .45; cursor: wait; }
+    #msg { min-height: 20px; font-size: 12px; color: var(--accent); margin-top: 10px; }
+    #msg.err { color: var(--danger); }
+  </style>
+</head>
+<body>
+  <main class="wrap">
+    <div class="top">
+      <span class="brand">POCO F6 · SM8635 OPTIMIZER · v1.2.0</span>
+      <button id="langBtn" class="lang-btn" type="button">TR / EN</button>
+    </div>
+
+    <section class="hero">
+      <h1 data-i18n="title">PowerHAL, Sensor & Doze Suite</h1>
+      <p data-i18n="subtitle">Dynamically fixes the Xiaomi peridot sensor-notifier 100% CPU HwBinder spin bug, optimizes Lineage/AOSP libperfmgr powerhint.json, tunes Gold cluster core_ctl, ZRAM/VM, cached apps, and fast Deep Doze.</p>
+      <div class="badges">
+        <span id="snPill" class="pill">SensorNotifier: …</span>
+        <span id="phPill" class="pill">PowerHAL: …</span>
+      </div>
+      <div class="stats">
+        <div class="stat">
+          <small data-i18n="statLittle">Little Idle Floor</small>
+          <strong id="stLittle">—</strong>
+        </div>
+        <div class="stat">
+          <small data-i18n="statGold">Gold CoreCtl (Min / Active)</small>
+          <strong id="stGold">—</strong>
+        </div>
+        <div class="stat">
+          <small data-i18n="statCached">Max Cached Apps</small>
+          <strong id="stCached">—</strong>
+        </div>
+        <div class="stat">
+          <small data-i18n="statSwap">VM Swappiness</small>
+          <strong id="stSwap">—</strong>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="row">
+        <div>
+          <label for="fixSn" data-i18n="snLabel">Fix sensor-notifier 100% CPU Spin</label>
+          <small data-i18n="snDesc">Patches NonUiNotifier short-circuit POLLPRI loop in-place across ROM updates while keeping FOD & Double-Tap to Wake active.</small>
+        </div>
+        <input id="fixSn" type="checkbox" checked>
+      </div>
+      <div class="row">
+        <div>
+          <label for="optPh" data-i18n="phLabel">Optimize PowerHAL (powerhint.json)</label>
+          <small data-i18n="phDesc">Unlocks 364.8 MHz Little floor, sets PMQoS latency to 20 ms for C3/Rail-PC sleep, and fixes infinite Duration:0 touch/frame boosts.</small>
+        </div>
+        <input id="optPh" type="checkbox" checked>
+      </div>
+      <div class="row">
+        <div>
+          <label for="optCc" data-i18n="ccLabel">Gold Cluster CoreCtl & WALT Tuning</label>
+          <small data-i18n="ccDesc">Lowers Cortex-A720 min_cpus from 3 to 1 at idle and removes duplicate kernel input boost.</small>
+        </div>
+        <input id="optCc" type="checkbox" checked>
+      </div>
+      <div class="row">
+        <div>
+          <label for="optDoze" data-i18n="dozeLabel">Fast Deep Doze & Adaptive Battery</label>
+          <small data-i18n="dozeDesc">Enters Light Doze in 30s and Deep Doze in 5m (sensing_to=0) while preserving push notifications and calls.</small>
+        </div>
+        <input id="optDoze" type="checkbox" checked>
+      </div>
+      <div class="row">
+        <div>
+          <label for="optVm" data-i18n="vmLabel">Cached Process & ZRAM/VM Tuning</label>
+          <small data-i18n="vmDesc">Applies Max Cached Apps and VM Swappiness limits configured below.</small>
+        </div>
+        <input id="optVm" type="checkbox" checked>
+      </div>
+      <div class="row">
+        <div>
+          <label for="maxCached" data-i18n="mcLabel">Max Cached Processes</label>
+          <small data-i18n="mcDesc">Recommended: 64 (stock ROM default is 1024).</small>
+        </div>
+        <input id="maxCached" type="number" min="16" max="1024" value="64">
+      </div>
+      <div class="row">
+        <div>
+          <label for="swappiness" data-i18n="swLabel">VM Swappiness</label>
+          <small data-i18n="swDesc">Recommended: 60 for 12 GB LPDDR5X RAM (stock is 100).</small>
+        </div>
+        <input id="swappiness" type="number" min="0" max="200" value="60">
+      </div>
+      <div class="row">
+        <div>
+          <label for="optPocket" data-i18n="pkLabel">Pocket Detection & Disable Lift-to-Wake (Optional)</label>
+          <small data-i18n="pkDesc">Enables proximity pocket_judge and disables accidental pocket Lift-to-Wake while keeping Double-Tap to Wake intact.</small>
+        </div>
+        <input id="optPocket" type="checkbox">
+      </div>
+
+      <div class="actions">
+        <button id="saveBtn" class="primary" type="button" data-i18n="save">Save & Apply</button>
+        <button id="restoreBtn" class="secondary" type="button" data-i18n="restore">Restore Stock</button>
+        <button id="refreshBtn" class="secondary" type="button" data-i18n="refresh">Refresh</button>
+      </div>
+      <div id="msg" role="status"></div>
+    </section>
+  </main>
+
+  <script>
+    (() => {
+      "use strict";
+      const CTRL = "/system/bin/sh /data/adb/modules/poco_f6_battery_opt/control.sh";
+      const $ = id => document.getElementById(id);
+      let seq = 0, busy = false, lastState = null;
+      let lang = (navigator.language || "").toLowerCase().startsWith("tr") ? "tr" : "en";
+
+      const dict = {
+        en: {
+          title: "PowerHAL, Sensor & Doze Suite",
+          subtitle: "Dynamically fixes the Xiaomi peridot sensor-notifier 100% CPU HwBinder spin bug, optimizes Lineage/AOSP libperfmgr powerhint.json, tunes Gold cluster core_ctl, ZRAM/VM, cached apps, and fast Deep Doze.",
+          statLittle: "Little Idle Floor",
+          statGold: "Gold CoreCtl (Min / Active)",
+          statCached: "Max Cached Apps",
+          statSwap: "VM Swappiness",
+          snLabel: "Fix sensor-notifier 100% CPU Spin",
+          snDesc: "Patches NonUiNotifier short-circuit POLLPRI loop in-place across ROM updates while keeping FOD & Double-Tap to Wake active.",
+          phLabel: "Optimize PowerHAL (powerhint.json)",
+          phDesc: "Unlocks 364.8 MHz Little floor, sets PMQoS latency to 20 ms for C3/Rail-PC sleep, and fixes infinite Duration:0 touch/frame boosts.",
+          ccLabel: "Gold Cluster CoreCtl & WALT Tuning",
+          ccDesc: "Lowers Cortex-A720 min_cpus from 3 to 1 at idle and removes duplicate kernel input boost.",
+          dozeLabel: "Fast Deep Doze & Adaptive Battery",
+          dozeDesc: "Enters Light Doze in 30s and Deep Doze in 5m (sensing_to=0) while preserving push notifications and calls.",
+          vmLabel: "Cached Process & ZRAM/VM Tuning",
+          vmDesc: "Applies Max Cached Apps and VM Swappiness limits configured below.",
+          mcLabel: "Max Cached Processes",
+          mcDesc: "Recommended: 64 (stock ROM default is 1024).",
+          swLabel: "VM Swappiness",
+          swDesc: "Recommended: 60 for 12 GB LPDDR5X RAM (stock is 100).",
+          pkLabel: "Pocket Detection & Disable Lift-to-Wake (Optional)",
+          pkDesc: "Enables proximity pocket_judge and disables accidental pocket Lift-to-Wake while keeping Double-Tap to Wake intact.",
+          save: "Save & Apply",
+          restore: "Restore Stock",
+          refresh: "Refresh",
+          snOk: s => `SensorNotifier: ${s} (Patched · 0% Spin)`,
+          snStock: s => `SensorNotifier: ${s} (Unpatched)`,
+          phOk: s => `PowerHAL: ${s} (Optimized)`,
+          phStock: s => `PowerHAL: ${s} (Stock)`,
+          saved: "Configuration saved and applied live.",
+          restored: "Stock runtime parameters restored.",
+          noBridge: "Preview mode — open inside KernelSU / APatch WebUI."
+        },
+        tr: {
+          title: "PowerHAL, Sensör ve Doze Paketi",
+          subtitle: "Xiaomi peridot sensor-notifier %100 CPU HwBinder döngü hatasını dinamik olarak onarır, Lineage/AOSP libperfmgr powerhint.json yapılandırmasını, Gold çekirdek parkını, ZRAM/VM, önbellek uygulama sınırını ve hızlı Deep Doze uykusunu optimize eder.",
+          statLittle: "Little Boşta Taban",
+          statGold: "Gold CoreCtl (Min / Aktif)",
+          statCached: "Maks. Önbellek Uygulama",
+          statSwap: "VM Swappiness",
+          snLabel: "sensor-notifier %100 CPU Döngü Onarımı",
+          snDesc: "Parmak izi ve Çift Dokunmayla Uyan açıkken oluşan POLLPRI kısa-devre hatasını ROM güncellemelerine dayanıklı şekilde onarır.",
+          phLabel: "PowerHAL Optimizasyonu (powerhint.json)",
+          phDesc: "364.8 MHz taban frekansını açar, C3/Rail-PC derin uyku için PMQoS gecikmesini 20 ms yapar ve süresiz Duration:0 takılmalarını giderir.",
+          ccLabel: "Gold Kümesi CoreCtl ve WALT Ayarı",
+          ccDesc: "Boşta Cortex-A720 min_cpus değerini 3'ten 1'e indirir ve mükerrer çekirdek dokunma boostunu kapatır.",
+          dozeLabel: "Hızlı Deep Doze ve Uyarlanabilir Pil",
+          dozeDesc: "Anlık bildirimleri ve aramaları bozmadan 30 sn'de Light Doze, 5 dk'da Deep Doze uykusuna geçer (sensing_to=0).",
+          vmLabel: "Önbellek Uygulama ve ZRAM/VM Ayarı",
+          vmDesc: "Aşağıdaki Maks. Önbellek Uygulama ve VM Swappiness değerlerini uygular.",
+          mcLabel: "Maks. Önbellek Uygulama Sayısı",
+          mcDesc: "Önerilen: 64 (stok ROM varsayılanı 1024).",
+          swLabel: "VM Swappiness",
+          swDesc: "12 GB LPDDR5X RAM için önerilen: 60 (stok 100).",
+          pkLabel: "Cep Algılama ve Kaldırınca Uyandır Kapatma (İsteğe Bağlı)",
+          pkDesc: "Çift dokunmayla uyanmayı koruyarak cepte kazara ekran/kamera açılmasını engeller.",
+          save: "Kaydet ve Uygula",
+          restore: "Stok Değerlere Dön",
+          refresh: "Yenile",
+          snOk: s => `SensorNotifier: ${s} (Yamalı · %0 Yük)`,
+          snStock: s => `SensorNotifier: ${s} (Stok)`,
+          phOk: s => `PowerHAL: ${s} (Optimize)`,
+          phStock: s => `PowerHAL: ${s} (Stok)`,
+          saved: "Ayarlar kaydedildi ve canlı olarak uygulandı.",
+          restored: "Stok çalışma değerleri geri yüklendi.",
+          noBridge: "Önizleme modu — KernelSU / APatch WebUI içinden açın."
+        }
+      };
+
+      function t(k) { return dict[lang][k]; }
+
+      function applyI18n() {
+        document.documentElement.lang = lang;
+        document.querySelectorAll("[data-i18n]").forEach(el => {
+          const k = el.getAttribute("data-i18n");
+          if (typeof dict[lang][k] === "string") el.textContent = dict[lang][k];
+        });
+      }
+
+      function exec(cmd) {
+        return new Promise((resolve, reject) => {
+          if (!window.ksu || typeof window.ksu.exec !== "function") {
+            return reject(new Error(t("noBridge")));
+          }
+          const cb = `__pocoOptCb_${Date.now()}_${++seq}`;
+          window[cb] = (code, out, err) => {
+            delete window[cb];
+            Number(code) === 0 ? resolve(out || "") : reject(new Error((err || out || `Exit ${code}`).trim()));
+          };
+          try { window.ksu.exec(cmd, "{}", cb); }
+          catch (e) { delete window[cb]; reject(e); }
+        });
+      }
+
+      function setMsg(text, isErr) {
+        $("msg").textContent = text || "";
+        $("msg").className = isErr ? "err" : "";
+      }
+
+      async function runTask(fn) {
+        if (busy) return;
+        busy = true;
+        document.querySelectorAll("button, input").forEach(el => { if (el.id !== "langBtn") el.disabled = true; });
+        try { await fn(); }
+        catch (e) { setMsg(e.message || String(e), true); }
+        finally {
+          busy = false;
+          document.querySelectorAll("button, input").forEach(el => el.disabled = false);
+        }
+      }
+
+      function renderState(kv) {
+        lastState = kv;
+        $("fixSn").checked = kv.fix_sensor_notifier !== "0";
+        $("optPh").checked = kv.opt_powerhint !== "0";
+        $("optCc").checked = kv.opt_core_ctl !== "0";
+        $("optVm").checked = kv.opt_vm_cached !== "0";
+        $("optDoze").checked = kv.opt_fast_doze !== "0";
+        $("optPocket").checked = kv.opt_pocket_wake === "1";
+        $("maxCached").value = kv.max_cached || "64";
+        $("swappiness").value = kv.swappiness || "60";
+
+        const mhz = kv.p0_min ? (Number(kv.p0_min) / 1000).toFixed(1) + " MHz" : "—";
+        $("stLittle").textContent = mhz;
+        $("stGold").textContent = `${kv.gold_min || "—"} / ${kv.gold_act || "—"}`;
+        $("stCached").textContent = kv.cur_cached || kv.max_cached || "—";
+        $("stSwap").textContent = kv.cur_swap || kv.swappiness || "—";
+
+        const snPatched = kv.sn_mounted === "1";
+        $("snPill").textContent = snPatched ? t("snOk")(kv.sn_svc || "running") : t("snStock")(kv.sn_svc || "—");
+        $("snPill").className = "pill " + (snPatched ? "ok" : "");
+
+        const phOpt = kv.ph_mounted === "1";
+        $("phPill").textContent = phOpt ? t("phOk")(kv.ph_svc || "running") : t("phStock")(kv.ph_svc || "—");
+        $("phPill").className = "pill " + (phOpt ? "ok" : "");
+      }
+
+      async function refresh() {
+        const out = await exec(`${CTRL} status`);
+        const kv = {};
+        out.split(/\r?\n/).forEach(line => {
+          const i = line.indexOf("=");
+          if (i > 0) kv[line.slice(0, i).trim()] = line.slice(i + 1).trim();
+        });
+        renderState(kv);
+      }
+
+      $("langBtn").onclick = () => {
+        lang = lang === "tr" ? "en" : "tr";
+        applyI18n();
+        if (lastState) renderState(lastState);
+      };
+
+      $("saveBtn").onclick = () => runTask(async () => {
+        const args = [
+          $("fixSn").checked ? 1 : 0,
+          $("optPh").checked ? 1 : 0,
+          $("optCc").checked ? 1 : 0,
+          $("optVm").checked ? 1 : 0,
+          $("optDoze").checked ? 1 : 0,
+          $("optPocket").checked ? 1 : 0,
+          Number($("maxCached").value),
+          Number($("swappiness").value)
+        ].join(" ");
+        await exec(`${CTRL} save ${args}`);
+        await refresh();
+        setMsg(t("saved"), false);
+      });
+
+      $("restoreBtn").onclick = () => runTask(async () => {
+        await exec(`${CTRL} restore-all`);
+        await refresh();
+        setMsg(t("restored"), false);
+      });
+
+      $("refreshBtn").onclick = () => runTask(async () => {
+        await refresh();
+        setMsg("", false);
+      });
+
+      applyI18n();
+      if (!window.ksu || typeof window.ksu.exec !== "function") {
+        setMsg(t("noBridge"), true);
+      } else {
+        runTask(refresh);
+      }
+    })();
+  </script>
+</body>
+</html>

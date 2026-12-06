@@ -1,0 +1,8 @@
+# Changelog
+
+## v1.2.0 — Dynamic OTA-Safe Binary & PowerHAL Engine + Bilingual WebUI
+- **Dynamic AArch64 `sensor-notifier` Short-Circuit Spin Patcher (`PowerPatcher.java`):** Automatically scans and patches the device's own `/vendor/bin/sensor-notifier` (`NonUiNotifier.cpp` `readBool(fd0) || readBool(fd1) || readBool(fd2)` C++ short-circuit `POLLPRI` bug) into bitwise `|` evaluation — eliminating 100% single-core `sensor-notifier` + `system_server` `HwBinder` CPU drain while keeping Fingerprint-on-Display and Double-Tap to Wake 100% functional across ROM OTA updates (zero proprietary vendor blobs stored in Git).
+- **SELinux `suid` `tmpfs` Live Mount:** Stages the patched `sensor-notifier` via a tiny `suid` `tmpfs` mount (`/dev/.poco_opt_bin`) to avoid Android 14–17 `init` `nosuid_transition` denials on `/data`.
+- **Dynamic Schema-Validated `powerhint.json` Optimizer:** Reads the device's own `/vendor/etc/powerhint.json` and hardware `scaling_available_frequencies`, unlocks `364.8 MHz` / `441.6 MHz` Little cluster idle floor, raises default `PMQoSCpuDmaLatency` from `67 µs` to `20000 µs` (20 ms) for C3 / Cluster Rail Power Collapse, eliminates `INTERACTION` `Duration: 0` infinite locks, and trims `DISPLAY_UPDATE_IMMINENT`, `EXPENSIVE_RENDERING`, `LAUNCH`, and `FP_BOOST` over-boosting.
+- **Gold Cluster `core_ctl`, ZRAM/VM & Fast Deep Doze:** Lowers Cortex-A720 `min_cpus` from `3` to `1`, tunes `vm.swappiness=60` and `max_cached_processes=64` (down from `1024`), and enables 30s Light Doze / 5m Deep Doze (`sensing_to=0,locating_to=0`).
+- **Bilingual WebUI (EN / TR):** Full KernelSU / KernelSU Next / APatch WebUI with live telemetry, individual feature toggles, and instant 1-click stock restore without rebooting.

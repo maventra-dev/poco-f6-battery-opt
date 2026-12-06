@@ -1,0 +1,7 @@
+id=poco_f6_battery_opt
+name=POCO F6 PowerHAL, Sensor & Doze Optimizer
+version=v1.2.0
+versionCode=120
+author=maventra-dev
+description=Fixes Xiaomi peridot (POCO F6 / SM8635) sensor-notifier 100% CPU HwBinder spin bug, dynamically optimizes libperfmgr powerhint.json (364.8 MHz idle floor, PMQoS 20ms, finite frame/touch boosts), Gold core_ctl, VM/ZRAM, cached apps (64), and fast Deep Doze. Includes bilingual WebUI.
+updateJson=https://raw.githubusercontent.com/maventra-dev/poco-f6-battery-opt/main/update.json
